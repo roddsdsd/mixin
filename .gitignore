@@ -1,0 +1,9 @@
+# audio (las canciones se cargan en el navegador, no se versionan)
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.ogg
+node_modules/
+.DS_Store
+Thumbs.db
