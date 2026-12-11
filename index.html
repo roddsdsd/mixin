@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mezcla — editor de mix</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">Mezcla</div>
+  <input id="proj-name" type="text" title="Nombre del proyecto">
+  <button id="btn-add" class="primary">＋ Añadir canciones</button>
+  <input id="file-input" type="file" accept="audio/*,.mp3" multiple hidden>
+  <button id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
+  <button id="btn-redo" title="Rehacer (Ctrl+Y)">↷</button>
+  <span class="sep"></span>
+  <button id="btn-export-mix" title="Renderiza toda la mezcla a WAV">⤓ Exportar mezcla</button>
+  <button id="btn-export-loop" title="Renderiza sólo la región de ciclo a WAV">⤓ Exportar ciclo</button>
+  <span class="sep"></span>
+  <button id="btn-save" title="Guardar el proyecto como .json (Ctrl+S)">Guardar .json</button>
+  <button id="btn-open" title="Abrir un proyecto .json">Abrir .json</button>
+  <input id="proj-input" type="file" accept=".json,application/json" hidden>
+  <button id="btn-new" class="danger">Nuevo</button>
+  <button id="btn-help" title="Ayuda y atajos">?</button>
+  <span id="busy" hidden></span>
+  <span id="status"></span>
+</header>
+
+<section id="transport">
+  <button id="btn-home" title="Ir al inicio (Home)">⏮</button>
+  <button id="btn-play" class="big" title="Reproducir / pausa (Espacio)">▶</button>
+  <button id="btn-stop" title="Detener y volver al punto de inicio (Esc). Dos veces: al principio">⏹</button>
+  <button id="btn-loop" class="toggle" title="Reproducir en ciclo (L). Arrastra sobre la regla para definir la región">⟳ Ciclo</button>
+  <span id="loop-info" class="dim"></span>
+  <div id="pos" class="lcd" title="Posición">0:00.00</div>
+  <div id="posbar" class="lcd small" title="Compás.tiempo">1.1</div>
+  <label title="Tempo maestro de la mezcla. Al cambiarlo, la mezcla se reescala conservando los compases">BPM <input id="master-bpm" type="number" step="0.01" min="40" max="250"></label>
+  <label>Ajuste <select id="snap">
+    <option value="off">libre</option><option value="b32">32 tiempos</option><option value="b16">16 tiempos</option><option value="b8">8 tiempos</option><option value="bar" selected>4 tiempos (compás)</option><option value="beat">1 tiempo</option><option value="half">1/2</option><option value="quarter">1/4</option>
+  </select></label>
+  <label title="Cómo se dibujan las canciones">Vista <select id="view-mode"><option value="wave">Onda 3 bandas</option><option value="spec">Espectrograma</option></select></label>
+  <button id="btn-cut" class="toggle" title="Tijeras (C): clic en un clip para cortarlo. También: doble clic sobre un clip">✂ Cortar</button>
+  <button id="btn-metro" class="toggle" title="Metrónomo al BPM maestro">♩</button>
+  <button id="btn-follow" class="toggle" title="La vista sigue al cursor de reproducción">Seguir</button>
+  <label>Zoom <input id="zoom" type="range" min="0" max="1000"></label>
+  <button id="btn-fit" title="Ver toda la mezcla">Ajustar</button>
+  <label title="Duración objetivo de la mezcla">Objetivo <input id="target-len" type="text" size="5"></label>
+  <span id="mix-len"></span>
+  <span class="sep"></span>
+  <label title="Volumen maestro (doble clic: 0 dB)">Master <input id="master-gain" type="range" min="-24" max="6" step="0.5"></label>
+  <span id="master-gain-val" class="dim"></span>
+  <button id="btn-limiter" class="toggle" title="Limitador en el master para evitar saturación">Limitador</button>
+  <canvas id="master-meter" width="90" height="12" title="Nivel master"></canvas>
+</section>
+
+<section id="source">
+  <div id="src-tools">
+    <button id="btn-src-toggle" title="Mostrar/ocultar visor">▾</button>
+    <strong id="src-name"></strong>
+    <span id="src-info" class="dim"></span>
+    <span class="sep"></span>
+    <label>BPM <input id="src-bpm" type="number" step="0.01" min="40" max="250"></label>
+    <button data-act="bpm-x2" title="Duplicar BPM">×2</button>
+    <button data-act="bpm-half" title="Dividir BPM entre 2">÷2</button>
+    <button data-act="tap" title="Pulsa al ritmo (4+ veces)">Tap</button>
+    <button data-act="redetect" title="Volver a detectar BPM y rejilla">Detectar</button>
+    <span class="sep"></span>
+    <span class="dim">Rejilla</span>
+    <button data-act="grid-prev" title="Mover el «1» del compás un tiempo antes">◀ 1</button>
+    <button data-act="grid-next" title="Mover el «1» del compás un tiempo después">1 ▶</button>
+    <button data-act="grid-m" title="Desplazar rejilla −10 ms">−10ms</button>
+    <button data-act="grid-p" title="Desplazar rejilla +10 ms">+10ms</button>
+    <button data-act="grid-here" title="El «1» del compás está en el cursor naranja">1 en cursor</button>
+    <span class="sep"></span>
+    <button id="btn-preview" title="Escuchar la canción original (P)">▶ Escuchar</button>
+    <button data-act="insert-cursor" class="primary" title="Insertar la selección en la mezcla en el cursor de reproducción (I)">Insertar en cursor</button>
+    <button data-act="insert-end" title="Insertar la selección al final de la mezcla">Insertar al final</button>
+    <button data-act="insert-full" title="Insertar la canción completa en el cursor">Canción completa</button>
+    <button data-act="zoom-sel" title="Zoom a la selección / ver todo">Zoom sel.</button>
+    <span id="src-sel" class="dim"></span>
+  </div>
+  <canvas id="src-canvas"></canvas>
+</section>
+
+<section id="clipbar">
+  <span id="clip-info"></span>
+  <span class="grow"></span>
+  <label>Fade in <input id="clip-fi" type="number" step="0.1" min="0"> s</label>
+  <label>Fade out <input id="clip-fo" type="number" step="0.1" min="0"> s</label>
+  <button id="btn-fade-bars" title="Poner fades de N compases">Fades en compases…</button>
+  <button data-clip="xfade" title="Ajusta fades para hacer crossfade con los clips de otras pistas que se superponen">Crossfade auto</button>
+  <button data-clip="loop" title="Usar este clip como región de ciclo">Ciclar clip</button>
+  <button data-clip="keep" title="Conservar sólo la parte del clip dentro de la región de ciclo (marcada en la regla)">Conservar ciclo</button>
+  <button data-clip="split" title="Dividir en el cursor (S)">Dividir</button>
+  <button data-clip="dup" title="Duplicar a continuación (Ctrl+D)">Duplicar</button>
+  <button data-clip="del" title="Borrar (Supr)">Borrar</button>
+</section>
+
+<section id="timeline">
+  <div id="tl-top"><div id="tl-corner">Pistas <span class="wlegend"><i style="color:#ff8a1f">■</i>graves <i style="color:#2f7dff">■</i>medios <i style="color:#f4f4f4">■</i>agudos</span><span class="legend">tiempos <i class="l4">4</i><i class="l8">8</i><i class="l16">16</i><i class="l32">32</i></span></div><canvas id="ruler"></canvas></div>
+  <div id="tl-body">
+    <div id="tl-heads"></div>
+    <div id="tl-canvas-wrap"><canvas id="tl-canvas"></canvas></div>
+  </div>
+  <div id="tl-hscroll"><div class="corner"></div><input type="range" id="hscroll" min="0" max="1000" value="0"></div>
+  <div id="playhead"></div>
+</section>
+
+<div id="help" class="modal" hidden>
+  <div class="modal-box">
+    <button class="close">✕</button>
+    <h2>Cómo trabajar</h2>
+    <ol>
+      <li>Cada pista muestra la <b>canción completa</b> con líneas cada 4 (blanco), 8 (azul), 16 (amarillo) y 32 (rojo) tiempos de su propio tempo; las etiquetas «c9», «c17»… son números de compás. <b>Doble clic</b> sobre un clip (o ✂, tecla C) lo corta en esas líneas según el «Ajuste»; selecciona una parte y <b>Supr</b> para quitarla. Todas empiezan en 0: usa <b>S</b> (solo) para escuchar una.</li>
+      <li><b>Añade las canciones</b> (botón o arrastrando los mp3). Cada canción es una pista; se analiza su espectrograma y BPM automáticamente. Todo se guarda en el navegador.</li>
+      <li><b>Visor de arriba</b>: muestra la canción completa de la pista seleccionada. Arrastra para seleccionar un fragmento (se ajusta a los tiempos de la canción; Shift = libre). Rueda = desplazar, Ctrl+rueda = zoom. <b>P</b> escucha la selección en ciclo.</li>
+      <li>Si la rejilla no cae en el «1» del compás, usa <b>◀ 1 / 1 ▶</b> o pon el cursor naranja en el golpe y pulsa <b>1 en cursor</b>. Si el BPM sale al doble/mitad, usa ×2 / ÷2.</li>
+      <li><b>Insertar en cursor</b> (I) coloca el fragmento en la mezcla, alineando su tiempo fuerte con la rejilla maestra.</li>
+      <li><b>Línea de tiempo</b>: arrastra clips para moverlos (Ctrl/Alt+arrastrar = copiar), sus bordes para recortar, y los círculos superiores para los fades. Los clips de pistas distintas que se solapan con fades forman un crossfade (botón <b>Crossfade auto</b>).</li>
+      <li>Cada pista tiene volumen, pan, filtro DJ, EQ de 3 bandas, mute/solo y modo de tempo (Sync al BPM maestro, Original o Manual %). <b>Tono fijo</b> cambia el tempo sin cambiar el tono.</li>
+      <li>Botón <b>A</b> de una pista: carril de automatización (volumen, graves, medios, agudos, filtro). Se suma a los controles fijos.</li>
+      <li>Arrastra sobre la <b>regla</b> para crear la región de ciclo; <b>L</b> activa/desactiva el ciclo. Mientras suena en ciclo puedes cambiar todo y se re-programa al vuelo.</li>
+    </ol>
+    <h2>Atajos</h2>
+    <table>
+      <tr><td>Espacio</td><td>reproducir / pausa</td><td>Esc</td><td>detener (vuelve al inicio de la reproducción)</td></tr>
+      <tr><td>L</td><td>ciclo on/off</td><td>Home</td><td>ir al principio</td></tr>
+      <tr><td>← / →</td><td>un compás (Shift: un tiempo)</td><td>+ / −</td><td>zoom</td></tr>
+      <tr><td>Doble clic / C</td><td>cortar clip / tijeras</td><td>V</td><td>herramienta normal</td></tr>
+      <tr><td>S</td><td>dividir clip en el cursor</td><td>Supr</td><td>borrar clip</td></tr>
+      <tr><td>⠿ arrastrar</td><td>cambiar orden de canales</td><td>Alt+↑ / Alt+↓</td><td>subir / bajar la pista seleccionada</td></tr>
+      <tr><td>Ctrl+D</td><td>duplicar clip</td><td>M</td><td>silenciar pista seleccionada</td></tr>
+      <tr><td>P</td><td>escuchar en el visor</td><td>I</td><td>insertar selección del visor</td></tr>
+      <tr><td>Ctrl+Z / Ctrl+Y</td><td>deshacer / rehacer</td><td>Ctrl+S</td><td>guardar .json</td></tr>
+      <tr><td>Ctrl+rueda</td><td>zoom</td><td>Shift+rueda</td><td>desplazar horizontal</td></tr>
+      <tr><td>Shift al arrastrar</td><td>sin ajuste a rejilla</td><td>Ctrl+clic en S</td><td>solo exclusivo</td></tr>
+    </table>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
